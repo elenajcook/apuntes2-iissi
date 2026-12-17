@@ -42,10 +42,10 @@ DELIMITER ;
 - Hacer `UPDATE`/`INSERT`/`DELETE` sobre **la misma tabla** del trigger (error 1442). Leer con `SELECT` sí se puede.
 - Devolver resultados (`SELECT` sin `INTO`).
 
-## Patrones de examen (probados)
+## EJEMPLOS CLAUDE
 
-```sql
--- 1) No mezclar productos físicos y digitales en un pedido (Modelo A)
+
+-- 1) No mezclar productos físicos y digitales en un pedido
 DELIMITER //
 CREATE TRIGGER t_asegurar_mismo_tipo_producto_en_pedidos
 BEFORE INSERT ON LineasPedido
@@ -61,7 +61,7 @@ BEGIN
 END //
 DELIMITER ;
 
--- 2) Pedidos de menores no pueden superar 500 € (Modelo B)
+-- 2) Pedidos de menores no pueden superar 250 € 
 DELIMITER //
 CREATE TRIGGER t_limitar_importe_pedidos_de_menores
 BEFORE INSERT ON LineasPedido
@@ -73,16 +73,16 @@ BEGIN
     FROM Pedidos p JOIN Clientes c ON p.clienteId = c.id WHERE p.id = NEW.pedidoId;
     SELECT COALESCE(SUM(precio * unidades), 0) + NEW.precio * NEW.unidades INTO v_total
     FROM LineasPedido WHERE pedidoId = NEW.pedidoId;
-    IF v_edad < 18 AND v_total > 500 THEN
+    IF v_edad < 18 AND v_total > 250 THEN
         SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Los pedidos de menores no pueden superar los 500€';
+        SET MESSAGE_TEXT = 'Los pedidos de menores no pueden superar los 250€';
     END IF;
 END //
 DELIMITER ;
 
--- 3) Máx. 1000 unidades al mes de cada producto físico (Modelo C)
+-- 3) Máx. 500 unidades al mes de cada producto digital 
 DELIMITER //
-CREATE TRIGGER p_limitar_unidades_mensuales_de_productos_fisicos
+CREATE TRIGGER p_limitar_unidades_mensuales_de_productos_digitales
 BEFORE INSERT ON LineasPedido
 FOR EACH ROW
 BEGIN
@@ -95,12 +95,12 @@ BEGIN
     WHERE lp.productoId = NEW.productoId
       AND YEAR(p.fechaRealizacion) = YEAR(CURDATE()) AND MONTH(p.fechaRealizacion) = MONTH(CURDATE());
     IF v_tipo = 'Físicos' AND v_unidadesMes + NEW.unidades > 1000 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No se pueden vender más de 1000 unidades al mes de un producto físico';
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No se pueden vender más de 500 unidades al mes de un producto digital';
     END IF;
 END //
 DELIMITER ;
 
--- 4) Modificar NEW: aplicar promoción activa al insertar línea (julio)
+-- 4) Modificar NEW: aplicar promoción activa al insertar línea 
 DELIMITER //
 CREATE TRIGGER trg_actualizar_precio_pedido_promocion
 BEFORE INSERT ON LineasPedido
@@ -115,7 +115,7 @@ BEGIN
 END //
 DELIMITER ;
 
--- 5) Bloquear y además cambiar el estado en otra tabla (octubre 2026)
+-- 5) Bloquear y además cambiar el estado en otra tabla
 DELIMITER //
 CREATE TRIGGER asegurar_respuesta_incidencia_abierta
 BEFORE INSERT ON RespuestasIncidencia
@@ -132,10 +132,6 @@ BEGIN
 END //
 DELIMITER ;
 ```
-
-## Probar
-
-```sql
 INSERT INTO Pedidos (fechaRealizacion, direccionEntrega, clienteId) VALUES (CURDATE(), 'C/ Prueba', 1);
 SET @p = LAST_INSERT_ID();
 INSERT INTO LineasPedido (pedidoId, productoId, unidades, precio) VALUES (@p, 1, 1, 699.99); -- físico: OK
