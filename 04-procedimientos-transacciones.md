@@ -70,77 +70,16 @@ SET v_msg = CONCAT('Límite de ', v_limite, ' superado');
 SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
 ```
 
-## Patrones de examen
-
-```sql
--- Modelo A: subir/bajar precio de producto y de las líneas de pedidos NO enviados; no rebajar > 50 %
-DELIMITER //
-CREATE PROCEDURE actualizar_precio_producto(IN p_productoId INT, IN p_nuevoPrecio DECIMAL(10,2))
-BEGIN
-    DECLARE v_precioActual DECIMAL(10,2) DEFAULT NULL;
-    DECLARE EXIT HANDLER FOR SQLEXCEPTION
-    BEGIN
-        ROLLBACK;
-        RESIGNAL;
-    END;
-    START TRANSACTION;
-    SELECT precio INTO v_precioActual FROM Productos WHERE id = p_productoId;
-    IF p_nuevoPrecio < v_precioActual * 0.5 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No se permite rebajar el precio más del 50%';
-    END IF;
-    UPDATE Productos SET precio = p_nuevoPrecio WHERE id = p_productoId;
-    UPDATE LineasPedido lp JOIN Pedidos p ON lp.pedidoId = p.id
-    SET lp.precio = p_nuevoPrecio
-    WHERE lp.productoId = p_productoId AND p.fechaEnvio IS NULL;
-    COMMIT;
-END //
-DELIMITER ;
-
--- Modelo B: crear producto y, si es regalo, pedido a coste 0 para el cliente más antiguo (máx. 50 €)
-DELIMITER //
-CREATE PROCEDURE insertar_producto_y_regalos(IN p_nombre VARCHAR(255), IN p_descripcion TEXT,
-    IN p_precio DECIMAL(10,2), IN p_tipoProductoId INT, IN p_esParaRegalo BOOLEAN)
-BEGIN
-    DECLARE v_productoId INT;
-    DECLARE v_clienteId INT;
-    DECLARE v_direccion VARCHAR(255);
-    DECLARE v_pedidoId INT;
-    DECLARE EXIT HANDLER FOR SQLEXCEPTION
-    BEGIN
-        ROLLBACK;
-        RESIGNAL;
-    END;
-    START TRANSACTION;
-    IF p_esParaRegalo AND p_precio > 50 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No se permite crear un producto para regalo de más de 50€';
-    END IF;
-    INSERT INTO Productos (nombre, descripción, precio, tipoProductoId)
-    VALUES (p_nombre, p_descripcion, p_precio, p_tipoProductoId);
-    SET v_productoId = LAST_INSERT_ID();
-    IF p_esParaRegalo THEN
-        SELECT id, direccionEnvio INTO v_clienteId, v_direccion
-        FROM Clientes ORDER BY id ASC LIMIT 1;
-        INSERT INTO Pedidos (fechaRealizacion, direccionEntrega, clienteId)
-        VALUES (CURDATE(), v_direccion, v_clienteId);
-        SET v_pedidoId = LAST_INSERT_ID();
-        INSERT INTO LineasPedido (pedidoId, productoId, unidades, precio)
-        VALUES (v_pedidoId, v_productoId, 1, 0);
-    END IF;
-    COMMIT;
-END //
-DELIMITER ;
 -- CALL insertar_producto_y_regalos('Taza', 'Taza regalo', 10, 1, TRUE);
 
--- Anular pedido: devolver stock, borrar líneas y pedido (julio)
+-- Anular pedido: devolver stock, borrar líneas y pedido
 --   UPDATE Productos pr JOIN LineasPedido lp ON lp.productoId = pr.id
 --   SET pr.stock = pr.stock + lp.unidades WHERE lp.pedidoId = p_pedidoId;
 --   DELETE FROM LineasPedido WHERE pedidoId = p_pedidoId;
 --   DELETE FROM Pedidos WHERE id = p_pedidoId;
 
--- Nuevo envío con todos los pedidos hasta ayer sin envío (octubre)
+-- Nuevo envío con todos los pedidos hasta ayer sin envío 
 --   INSERT INTO Envios (fechaEnvio, estado) VALUES (CURDATE(), 'En preparación');
 --   SET v_envioId = LAST_INSERT_ID();
 --   UPDATE Pedidos SET envioId = v_envioId WHERE fechaRealizacion < CURDATE() AND envioId IS NULL;
 ```
-
-Más resueltos en [examenes/](examenes/).
