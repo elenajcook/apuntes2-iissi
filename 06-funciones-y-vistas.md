@@ -30,31 +30,6 @@ SELECT c.id, calcular_fidelidad_cliente(c.id) FROM Clientes c; -- en una consult
 - Solo parámetros de entrada (sin `IN`/`OUT`). No admite transacciones ni `SELECT` que devuelva filas.
 - "Si no tiene X debe devolver 0" ⇒ `COALESCE(SUM(...), 0)`.
 
-### Función de examen: precio de una cita sin los servicios cubiertos por un plan vigente (veterinaria 2026)
-
-Suponiendo que en el Ej. 1 creaste `PlanesSalud(id, animalId, fechaInicio, fechaFin, ...)` y la N‑M
-`PlanesSaludServicios(planSaludId, servicioId)` ("cada plan incluirá una serie de servicios"):
-
-```sql
-DELIMITER //
-CREATE FUNCTION f_calcular_precio_cita(p_citaId INT)
-RETURNS DECIMAL(10,2)
-READS SQL DATA
-BEGIN
-    DECLARE v_total DECIMAL(10,2);
-    SELECT COALESCE(SUM(lc.precio * lc.unidades), 0) INTO v_total
-    FROM LineasCita lc
-    JOIN Citas c ON lc.citaId = c.id
-    WHERE lc.citaId = p_citaId
-      AND lc.servicioId NOT IN (
-          SELECT pss.servicioId
-          FROM PlanesSalud pl JOIN PlanesSaludServicios pss ON pss.planSaludId = pl.id
-          WHERE pl.animalId = c.animalId
-            AND DATE(c.fechaHora) BETWEEN pl.fechaInicio AND pl.fechaFin);
-    RETURN v_total;
-END //
-DELIMITER ;
-```
 
 ## Vista
 
