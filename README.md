@@ -14,8 +14,6 @@ Chuletas y plantillas para el examen individual de laboratorio. Todo probado en 
 | [05-triggers.md](05-triggers.md) | **Ej. 4** Triggers (impedir, corregir NEW, actualizar otra tabla) |
 | [06-funciones-y-vistas.md](06-funciones-y-vistas.md) | Funciones y vistas (salen como "otra posibilidad") |
 | [07-como-se-hace-paso-a-paso.md](07-como-se-hace-paso-a-paso.md) | **Examen de ejemplo (Imágenes) frase a frase**: qué poner según el enunciado + técnicas generales (orden de ejecución, JOIN, GROUP BY/HAVING, "incluir los que tienen 0") |
-| [examenes/](examenes/) | Exámenes pasados resueltos (modelos A, B, C, julio, octubre) |
-| [plantillas/](plantillas/) | `.sql` listos para copiar y rellenar |
 
 ## Estrategia en el examen (orden recomendado)
 
