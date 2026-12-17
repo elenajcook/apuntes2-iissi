@@ -95,17 +95,13 @@ HAVING total = (SELECT MAX(t.total) FROM (
 `CASE WHEN cond THEN x ELSE y END` · `IF(cond, x, y)` · `CONCAT(a, ' ', b)` ·
 `SUM(CASE WHEN cond THEN lp.unidades ELSE 0 END)` (suma condicional).
 
-## Consultas tipo de examen (probadas)
-
-```sql
--- Precio al que se vendieron los productos digitales (Modelo A 2.1)
+-- Precio al que se vendieron los productos
 SELECT pr.nombre, tp.nombre AS tipo, lp.precio
 FROM LineasPedido lp
 JOIN Productos pr ON lp.productoId = pr.id
 JOIN TiposProducto tp ON pr.tipoProductoId = tp.id
-WHERE tp.nombre = 'Digitales';
 
--- Por empleado: nº de pedidos > 500 € de este año e importe; también empleados sin pedidos (Modelo A 2.2)
+-- Por empleado: nº de pedidos > 100 € de este año e importe; también empleados sin pedidos 
 SELECT u.nombre, COUNT(t.pedidoId) AS numPedidos, COALESCE(SUM(t.importe), 0) AS importeTotal
 FROM Empleados e
 JOIN Usuarios u ON e.usuarioId = u.id
@@ -114,12 +110,12 @@ LEFT JOIN (
     FROM Pedidos p JOIN LineasPedido lp ON lp.pedidoId = p.id
     WHERE YEAR(p.fechaRealizacion) = YEAR(CURDATE())
     GROUP BY p.id, p.empleadoId
-    HAVING importe > 500
+    HAVING importe > 100
 ) AS t ON t.empleadoId = e.id
 GROUP BY e.id, u.nombre
 ORDER BY importeTotal DESC;
 
--- Empleado, fecha y cliente de los pedidos de este mes (Modelo B 2.1) — Usuarios dos veces
+-- Empleado, fecha y cliente de los pedidos de este mes
 SELECT ue.nombre AS empleado, p.fechaRealizacion, uc.nombre AS cliente
 FROM Pedidos p
 JOIN Clientes c ON p.clienteId = c.id
@@ -128,7 +124,7 @@ LEFT JOIN Empleados e ON p.empleadoId = e.id
 LEFT JOIN Usuarios ue ON e.usuarioId = ue.id
 WHERE YEAR(p.fechaRealizacion) = YEAR(CURDATE()) AND MONTH(p.fechaRealizacion) = MONTH(CURDATE());
 
--- Clientes con más de 5 pedidos en el último año: unidades e importe (Modelo B 2.2)
+-- Clientes con más de 10 pedidos en el último año: unidades e importe
 SELECT u.nombre, SUM(lp.unidades) AS unidades, SUM(lp.unidades * lp.precio) AS importe
 FROM Clientes c
 JOIN Usuarios u ON c.usuarioId = u.id
@@ -136,22 +132,9 @@ JOIN Pedidos p ON p.clienteId = c.id
 JOIN LineasPedido lp ON lp.pedidoId = p.id
 WHERE p.fechaRealizacion >= DATE_SUB(CURDATE(), INTERVAL 1 YEAR)
 GROUP BY c.id, u.nombre
-HAVING COUNT(DISTINCT p.id) > 5;
+HAVING COUNT(DISTINCT p.id) > 10;
 
--- Las 5 líneas con más unidades (Modelo C 2.1)
-SELECT pr.nombre, lp.precio, lp.unidades
-FROM LineasPedido lp JOIN Productos pr ON lp.productoId = pr.id
-ORDER BY lp.unidades DESC LIMIT 5;
 
--- Pedidos de hace más de 7 días con empleado (aunque no tengan), total y unidades (Modelo C 2.2)
-SELECT ue.nombre AS empleado, p.fechaRealizacion,
-       SUM(lp.precio * lp.unidades) AS total, SUM(lp.unidades) AS unidades
-FROM Pedidos p
-LEFT JOIN Empleados e ON p.empleadoId = e.id
-LEFT JOIN Usuarios ue ON e.usuarioId = ue.id
-JOIN LineasPedido lp ON lp.pedidoId = p.id
-WHERE p.fechaRealizacion < DATE_SUB(CURDATE(), INTERVAL 7 DAY)
-GROUP BY p.id, ue.nombre, p.fechaRealizacion;
 ```
 
 ⚠️ `NOT IN (subconsulta)` devuelve **vacío** si la subconsulta contiene algún NULL (p. ej. `empleadoId`). Añade `WHERE col IS NOT NULL` dentro o usa `NOT EXISTS`.
